@@ -34,7 +34,7 @@ V=id=>$('#'+id).value.trim(),sum=(a,k)=>a.reduce((s,x)=>s+x[k],0),
 pf=a=>a.reduce((s,x)=>s+x.items.reduce((u,i)=>u+L(i.q,i.p-i.c),0)-x.disc,0),
 F=(id,l,v='',t='',x='')=>`<label>${l}</label><input id="${id}" value="${E(v)}" ${t=='n'?'inputmode="decimal"':t=='d'?'type="date"':''} ${x}>`;
 let DB;try{DB=JSON.parse(localStorage.getItem('mahlin'))}catch(e){}
-DB=Object.assign({fab:[],par:[],sal:[],buy:[],pay:[],exp:[],chq:[],led:[],adj:[],set:{pass:'1234',bk:''},seq:1},DB||{});
+DB=Object.assign({fab:[],par:[],sal:[],buy:[],pay:[],exp:[],chq:[],led:[],adj:[],loy:[],lot:[],set:{pass:'1234',bk:''},seq:1},DB||{});
 const save=()=>{try{localStorage.setItem('mahlin',JSON.stringify(DB))}catch(e){toast('ذخیره‌سازی ممکن نیست',1)}},
 led=(a,t)=>DB.led.push({d:iso(),a,t}),pname=id=>(DB.par.find(p=>p.id==id)||{n:'متفرقه'}).n,
 bal=p=>(p.t=='c'?DB.sal:DB.buy).filter(x=>x.party==p.id).reduce((s,x)=>s+x.total-x.paid,0)-DB.pay.filter(x=>x.party==p.id).reduce((s,x)=>s+x.a,0);
@@ -50,7 +50,7 @@ function lg(){if(D($('#pw').value)==D(DB.set.pass))home();else toast('رمز ا�
 function home(){S=[];let t=day(),sa=DB.sal.filter(x=>day(x.d)==t),by=DB.buy.filter(x=>day(x.d)==t),
 cd=DB.par.filter(p=>p.t=='c').reduce((a,p)=>a+Math.max(bal(p),0),0),sd=DB.par.filter(p=>p.t=='s').reduce((a,p)=>a+Math.max(bal(p),0),0),
 due=DB.chq.filter(c=>c.s=='p'&&(new Date(c.due)-Date.now())/864e5<=7),low=DB.fab.filter(f=>f.q<=f.min),
-sh=[['trade,\'s\'','🧾','ثبت فروش'],['trade,\'b\'','📥','ثبت خرید'],['fabs','🧵','پارچه‌ها'],['pars,\'c\'','👥','مشتریان'],['pars,\'s\'','🚚','فروشندگان'],['cash','💰','صندوق'],['chq','🏦','چک‌ها'],['rep','📊','گزارش‌ها'],['set','⚙️','تنظیمات']];
+sh=[['trade,\'s\'','🧾','ثبت فروش'],['trade,\'b\'','📥','ثبت خرید'],['fabs','🧵','پارچه‌ها'],['pars,\'c\'','👥','مشتریان'],['pars,\'s\'','🚚','فروشندگان'],['cash','💰','صندوق'],['chq','🏦','چک‌ها'],['rep','📊','گزارش‌ها'],['loy','🎁','مشتریان وفادار'],['set','⚙️','تنظیمات']];
 view('پارچه Mahlin',`<div style="text-align:center"><img src="${LOGO}" width=90 style="border-radius:50%"></div><div class="grid g3">${sh.map(s=>`<button class=sc onclick="go(${s[0]})"><i>${s[1]}</i>${s[2]}</button>`).join('')}</div><br><div class=grid>
 <div class="card st">انواع پارچه<b>${fa(DB.fab.length)}</b></div><div class="card st">موجودی کل<b>${FM(sum(DB.fab,'q'))} متر</b></div>
 <div class="card st">ارزش تقریبی انبار<b>${P(DB.fab.reduce((a,f)=>a+L(f.q,f.pb),0))}</b></div><div class="card st">فروش امروز<b>${P(sum(sa,'total'))}</b></div>
@@ -132,6 +132,17 @@ view('گزارش‌ها',`<div class=grid><button class="btn o" onclick="rep()">
 <div class=card><b>مشتریان بدهکار</b>${dr.map(p=>`<div class=row><small>${E(p.n)}</small><small class=bad>${P(bal(p))}</small></div>`).join('')}</div>
 <div class=card><b>فروشندگان طلبکار</b>${cr.map(p=>`<div class=row><small>${E(p.n)}</small><small class=bad>${P(bal(p))}</small></div>`).join('')}</div>
 <div class=card><b>چک‌های نزدیک سررسید</b>${due.map(c=>`<div><small>${E(c.who)} · ${P(c.a)} · ${jd(c.due)}</small></div>`).join('')}</div>`)}
+let LW=null,LC=1;
+const rnd=m=>{let a=new Uint32Array(1),lim=Math.floor(4294967296/m)*m;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%m};
+function loy(){view('مشتریان وفادار',`<div class=card>${F('ln','نام مشتری وفادار')}<button class="btn g" onclick="loyA()">＋ افزودن به لیست</button></div>
+<div class=card><b>قرعه‌کشی (${fa(DB.loy.length)} نفر در لیست)</b>${F('lc','تعداد برندگان',LC,'n')}<button class=btn onclick="loyD()">🎁 انجام قرعه‌کشی</button>${LW?`<div style="text-align:center"><b>🎉 برندگان</b>${LW.map((n,i)=>`<div style="font-size:20px;margin:6px">${fa(i+1)}. ${E(n)}</div>`).join('')}</div>`:''}</div>
+<div class=card><b>لیست مشتریان وفادار</b>${DB.loy.map(x=>`<div class=row><span>${E(x.n)}</span><button class="btn d s" onclick="loyX(${x.id})">حذف</button></div>`).join('')||'<small>هنوز نامی ثبت نشده</small>'}</div>
+<div class=card><b>سوابق قرعه‌کشی</b>${DB.lot.slice(-5).reverse().map(l=>`<div><small>${jd(l.d)}: ${l.w.map(x=>E(x)).join('، ')}</small></div>`).join('')||'<small>هنوز قرعه‌کشی انجام نشده</small>'}</div>`)}
+function loyA(){let n=V('ln');if(!n)return toast('نام را وارد کنید',1);if(DB.loy.some(x=>x.n==n))return toast('این نام قبلاً در لیست هست',1);DB.loy.push({id:DB.seq++,n});save();toast('اضافه شد ✔');loy()}
+function loyX(id){ask('این نام از لیست حذف شود؟',()=>{DB.loy=DB.loy.filter(x=>x.id!=id);save();loy()})}
+function loyD(){let n=Math.floor(N(V('lc')));LC=n||1;if(!DB.loy.length)return toast('ابتدا نام مشتریان را ثبت کنید',1);if(n<1)return toast('تعداد برندگان را وارد کنید',1);if(n>DB.loy.length)return toast('تعداد برندگان از تعداد نفرات لیست بیشتر است',1);
+let p=DB.loy.slice();for(let i=p.length-1;i>0;i--){let j=rnd(i+1);[p[i],p[j]]=[p[j],p[i]]}
+LW=p.slice(0,n).map(x=>x.n);DB.lot.push({d:iso(),w:LW});save();loy()}
 function set(){view('تنظیمات',`<div class=card>آخرین پشتیبان‌گیری: <b>${DB.set.bk?jd(DB.set.bk):'هرگز'}</b></div><button class="btn g" onclick="bk()">💾 تهیه نسخه پشتیبان (JSON)</button><label>بازیابی از فایل پشتیبان</label><input type=file accept=".json" onchange="rs(this.files[0])">
 <div class=card><b>تغییر رمز</b>${F('o','رمز فعلی')+F('np','رمز جدید')}<button class=btn onclick="cp()">تغییر رمز</button></div><button class="btn d" onclick="ask('همه اطلاعات برنامه برای همیشه پاک شود؟ (ابتدا پشتیبان بگیرید)',()=>ask('آیا کاملاً مطمئن هستید؟',()=>{localStorage.removeItem('mahlin');location.reload()}))">🗑 پاک کردن همه اطلاعات</button>
 <div class=card><b>درباره ما</b><br>پارچه Mahlin — نسخه اولیه آزمایشی<br>طراحی و توسعه: مرتضی دعائی<br><small>اطلاعات فقط روی همین گوشی ذخیره می‌شود و بین دو گوشی مشترک نیست. رمز ورود فقط کنترل دسترسی محلی است.</small></div>`)}
